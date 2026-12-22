@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "author": "Smart Waste Management",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic",
+      "top": -123.3,
+      "left": 303.1,
+      "attrs": { "distance": "20" }
+    },
+    { "type": "wokwi-dht22", "id": "dht", "top": 100, "left": 300, "attrs": {} },
+    { "type": "wokwi-mq2", "id": "gas", "top": 240, "left": 300, "attrs": {} },
+    { "type": "wokwi-led", "id": "green", "top": 0, "left": 470, "attrs": { "color": "green" } },
+    {
+      "type": "wokwi-led",
+      "id": "yellow",
+      "top": 80,
+      "left": 470,
+      "attrs": { "color": "yellow" }
+    },
+    { "type": "wokwi-led", "id": "red", "top": 160, "left": 470, "attrs": { "color": "red" } },
+    { "type": "wokwi-buzzer", "id": "buzzer", "top": 250, "left": 470, "attrs": {} }
+  ],
+  "connections": [
+    [ "ultrasonic:VCC", "esp:VIN", "red", [] ],
+    [ "ultrasonic:TRIG", "esp:5", "green", [] ],
+    [ "ultrasonic:ECHO", "esp:18", "blue", [] ],
+    [ "ultrasonic:GND", "esp:GND.1", "black", [] ],
+    [ "dht:VCC", "esp:3V3", "red", [] ],
+    [ "dht:SDA", "esp:4", "green", [] ],
+    [ "dht:GND", "esp:GND.1", "black", [] ],
+    [ "gas:VCC", "esp:VIN", "red", [] ],
+    [ "gas:GND", "esp:GND.1", "black", [] ],
+    [ "gas:AO", "esp:34", "blue", [] ],
+    [ "green:A", "esp:19", "green", [] ],
+    [ "green:C", "esp:GND.1", "black", [] ],
+    [ "yellow:A", "esp:21", "green", [] ],
+    [ "yellow:C", "esp:GND.1", "black", [] ],
+    [ "red:A", "esp:22", "green", [] ],
+    [ "red:C", "esp:GND.1", "black", [] ],
+    [ "buzzer:1", "esp:23", "green", [] ],
+    [ "buzzer:2", "esp:GND.1", "black", [] ]
+  ],
+  "dependencies": {}
+}

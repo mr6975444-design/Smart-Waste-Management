@@ -1,0 +1,194 @@
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <DHT.h>
+
+// Wi-Fi settings
+const char* ssid = "Wokwi-GUEST";
+const char* password = "";
+
+// MQTT broker
+const char* mqtt_server = "broker.hivemq.com";
+
+WiFiClient espClient;
+PubSubClient client(espClient);
+
+// Ultrasonic sensor
+#define TRIG 5
+#define ECHO 18
+
+// DHT22 sensor
+#define DHTPIN 4
+#define DHTTYPE DHT22
+
+// Gas sensor (MQ-2 simulation)
+#define GAS_PIN 34
+
+// LEDs and buzzer
+#define GREEN_LED 19
+#define YELLOW_LED 21
+#define RED_LED 22
+#define BUZZER 23
+
+DHT dht(DHTPIN, DHTTYPE);
+
+// Bin depth in cm
+const float BIN_DEPTH = 30.0;
+
+// MQTT topic
+const char* mqtt_topic = "smartwaste/demo12345/bin01/data";
+// Connect to Wi-Fi
+void connectWiFi() {
+  Serial.print("Connecting to Wi-Fi");
+
+  WiFi.begin(ssid, password, 6);
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println("\nWi-Fi Connected!");
+  Serial.println(WiFi.localIP());
+}
+
+// Connect to MQTT
+void reconnectMQTT() {
+  while (!client.connected()) {
+    Serial.print("Connecting to MQTT...");
+
+    String clientId = "SmartWaste-";
+    clientId += String((uint32_t)ESP.getEfuseMac(), HEX);
+
+    if (client.connect(clientId.c_str())) {
+      Serial.println("Connected!");
+    } else {
+      Serial.print("Failed, state = ");
+      Serial.println(client.state());
+      delay(3000);
+    }
+  }
+}
+
+// Read ultrasonic distance
+float getDistance() {
+  digitalWrite(TRIG, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+
+  digitalWrite(TRIG, LOW);
+
+  long duration = pulseIn(ECHO, HIGH, 50000);
+
+  if (duration == 0) {
+    return -1;
+  }
+
+  return duration * 0.0343 / 2.0;
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(YELLOW_LED, OUTPUT);
+  pinMode(RED_LED, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+
+  dht.begin();
+
+  Serial.println("SMART WASTE MANAGEMENT SYSTEM");
+
+  connectWiFi();
+
+  client.setServer(mqtt_server, 1883);
+}
+
+void loop() {
+
+  if (!client.connected()) {
+    reconnectMQTT();
+  }
+
+  client.loop();
+
+  // Read sensors
+  float distance = getDistance();
+  float temperature = dht.readTemperature();
+  float humidity = dht.readHumidity();
+  int gasValue = analogRead(GAS_PIN);
+
+  if (distance < 0 || distance > BIN_DEPTH) {
+    Serial.println("Invalid ultrasonic reading!");
+    delay(2000);
+    return;
+  }
+
+  // Calculate bin fill percentage
+  float level = ((BIN_DEPTH - distance) / BIN_DEPTH) * 100.0;
+  level = constrain(level, 0, 100);
+
+  // Reset indicators
+  digitalWrite(GREEN_LED, LOW);
+  digitalWrite(YELLOW_LED, LOW);
+  digitalWrite(RED_LED, LOW);
+  digitalWrite(BUZZER, LOW);
+
+  String status;
+
+  if (level < 50) {
+    digitalWrite(GREEN_LED, HIGH);
+    status = "LOW";
+  }
+  else if (level < 80) {
+    digitalWrite(YELLOW_LED, HIGH);
+    status = "MEDIUM";
+  }
+  else {
+    digitalWrite(RED_LED, HIGH);
+    digitalWrite(BUZZER, HIGH);
+    status = "FULL";
+  }
+
+  // Serial Monitor output
+  Serial.println("----------------------------");
+  Serial.print("Garbage Level: ");
+  Serial.print(level);
+  Serial.println("%");
+
+  Serial.print("Status: ");
+  Serial.println(status);
+
+  Serial.print("Temperature: ");
+  Serial.println(temperature);
+
+  Serial.print("Humidity: ");
+  Serial.println(humidity);
+
+  Serial.print("Gas Sensor Value: ");
+  Serial.println(gasValue);
+
+  // Prepare MQTT JSON message
+  String payload = "{";
+  payload += "\"bin_level\":" + String(level, 2) + ",";
+  payload += "\"status\":\"" + status + "\",";
+  payload += "\"temperature\":" + String(temperature, 2) + ",";
+  payload += "\"humidity\":" + String(humidity, 2) + ",";
+  payload += "\"gas_value\":" + String(gasValue);
+  payload += "}";
+
+  // Publish sensor data
+  if (client.publish(mqtt_topic, payload.c_str())) {
+    Serial.println("MQTT data published!");
+    Serial.println(payload);
+  } else {
+    Serial.println("MQTT publish failed!");
+  }
+
+  delay(3000);
+}

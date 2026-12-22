@@ -1,0 +1,230 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Waste Management</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    padding: 25px;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+    text-align: center;
+}
+
+h1 {
+    color: #22c55e;
+    font-size: 30px;
+}
+
+.subtitle {
+    color: #cbd5e1;
+    margin-bottom: 25px;
+}
+
+.connection {
+    display: inline-block;
+    background: #163b2a;
+    color: #22c55e;
+    padding: 12px 22px;
+    border-radius: 25px;
+    margin-bottom: 25px;
+}
+
+.dashboard {
+    max-width: 950px;
+    margin: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 20px;
+}
+
+.card {
+    background: #1e293b;
+    padding: 25px 15px;
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.card h3 {
+    color: #cbd5e1;
+    font-size: 19px;
+}
+
+.value {
+    font-size: 30px;
+    font-weight: bold;
+    margin-top: 18px;
+}
+
+.low {
+    color: #22c55e;
+}
+
+.medium {
+    color: #facc15;
+}
+
+.full {
+    color: #ef4444;
+}
+
+.progress {
+    height: 12px;
+    background: #475569;
+    border-radius: 10px;
+    margin-top: 18px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #22c55e;
+    transition: 0.4s;
+}
+
+#updated {
+    color: #94a3b8;
+    margin-top: 30px;
+}
+
+footer {
+    margin-top: 35px;
+    color: #64748b;
+}
+</style>
+</head>
+
+<body>
+
+<h1>♻ Smart Waste Management</h1>
+
+<p class="subtitle">
+IoT-Based Smart Bin Monitoring System
+</p>
+
+<div class="connection" id="connection">
+🔄 Connecting to MQTT...
+</div>
+
+<div class="dashboard">
+
+    <div class="card">
+        <h3>🗑 Bin Fill Level</h3>
+        <div class="value" id="level">--%</div>
+        <div class="progress">
+            <div class="progress-bar" id="progress"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>🚦 Bin Status</h3>
+        <div class="value low" id="status">--</div>
+    </div>
+
+    <div class="card">
+        <h3>🌡 Temperature</h3>
+        <div class="value" id="temperature">-- °C</div>
+    </div>
+
+    <div class="card">
+        <h3>💧 Humidity</h3>
+        <div class="value" id="humidity">-- %</div>
+    </div>
+
+    <div class="card">
+        <h3>☁ Gas Sensor (Raw)</h3>
+        <div class="value" id="gas">--</div>
+    </div>
+
+</div>
+
+<p id="updated">
+Waiting for sensor data...
+</p>
+
+<footer>
+♻ Smart Waste Management & Bin Level Detection System
+</footer>
+
+<script>
+
+const topic = "smartwaste/demo12345/bin01/data";
+
+const client = mqtt.connect(
+    "wss://broker.hivemq.com:8884/mqtt"
+);
+
+const connection = document.getElementById("connection");
+
+client.on("connect", function() {
+
+    connection.innerHTML = "🟢 MQTT Connected";
+
+    client.subscribe(topic);
+
+});
+
+client.on("error", function(error) {
+    connection.innerHTML = "🔴 MQTT Connection Error";
+    console.log(error);
+});
+
+client.on("offline", function() {
+    connection.innerHTML = "🔴 MQTT Offline";
+});
+
+client.on("message", function(topic, message) {
+
+    try {
+
+        const data = JSON.parse(message.toString());
+
+        const level = Number(data.bin_level);
+        const safeLevel = Math.max(0, Math.min(100, level));
+
+        document.getElementById("level").innerText =
+            safeLevel.toFixed(1) + "%";
+
+        document.getElementById("progress").style.width =
+            safeLevel + "%";
+
+        const status = document.getElementById("status");
+
+        status.innerText = data.status;
+
+        status.className = "value " +
+            (data.status === "LOW" ? "low" :
+             data.status === "MEDIUM" ? "medium" :
+             data.status === "FULL" ? "full" : "");
+
+        document.getElementById("temperature").innerText =
+            Number(data.temperature).toFixed(1) + " °C";
+
+        document.getElementById("humidity").innerText =
+            Number(data.humidity).toFixed(1) + " %";
+
+        document.getElementById("gas").innerText =
+            data.gas_value;
+
+        document.getElementById("updated").innerText =
+            "Last updated: " + new Date().toLocaleTimeString();
+
+    } catch(error) {
+        console.log("Invalid sensor data:", error);
+    }
+
+});
+
+</script>
+
+</body>
+</html>
+```
